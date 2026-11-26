@@ -29,6 +29,7 @@ class Config:
         'personal_coding': 'Развитие',
         'work': 'Работа',
         'home_tasks': 'Домашние задачи',
+        'diary': 'Дневник',
     }
 
 

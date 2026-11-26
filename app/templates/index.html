@@ -10,7 +10,7 @@
     .achievement-text { resize: vertical; }
 
     .text-muted { color: #888888 !important; }
-    .row-cols-md-3 .col { margin-bottom: 1rem; }
+    .categories-grid .col { margin-bottom: 1rem; }
 
     @media (max-width: 576px) {
         .form-control { font-size: 0.9rem; }
@@ -51,8 +51,8 @@
         </div>
     </div>
 
-    <!-- Три колонки -->
-    <div class="row row-cols-1 row-cols-md-3 g-4">
+    <!-- Колонки категорий -->
+    <div class="row categories-grid row-cols-1 row-cols-md-2 row-cols-xl-4 g-4">
         {% for key, label in categories.items() %}
         <div class="col">
             <div class="card h-100">

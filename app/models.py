@@ -27,6 +27,7 @@ def get_or_create_day(date_obj):
             'personal_coding': '',
             'work': '',
             'home_tasks': '',
+            'diary': '',
         }
         days_collection().insert_one(doc)
         logger.info("Created new day record for %s", date_obj)
