@@ -47,8 +47,6 @@
                 <a href="{{ url_for('main.index') }}" class="btn btn-outline-primary">Сегодня</a>
                 <a href="{{ url_for('main.index', date=(date + timedelta(days=1)).strftime('%Y-%m-%d')) }}"
                    class="btn btn-outline-secondary">Следующий &raquo;</a>
-                <a href="{{ url_for('main.prompt', date=date.strftime('%Y-%m-%d')) }}"
-                   class="btn btn-outline-info">Скачать промпт</a>
             </div>
         </div>
     </div>
@@ -73,7 +71,11 @@
     <div class="row mt-3">
         <div class="col-12 d-flex justify-content-between align-items-center">
             <span id="saveIndicator" class="save-indicator">✔ Всё сохранено</span>
-            <button id="saveAllBtn" class="btn btn-success btn-sm">Сохранить всё</button>
+            <div class="d-flex gap-2">
+                <a href="{{ url_for('main.prompt', date=date.strftime('%Y-%m-%d')) }}"
+                   class="btn btn-info btn-sm">Скачать промпт</a>
+                <button id="saveAllBtn" class="btn btn-success btn-sm">Сохранить всё</button>
+            </div>
         </div>
     </div>
 
