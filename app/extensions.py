@@ -19,5 +19,5 @@ def init_extensions(app) -> None:
     mongo = MongoClient(app.config['MONGO_URI'])
 
 
-def get_db():
-    return mongo.get_database()
+def get_db(name: str | None = None):
+    return mongo.get_database(name)

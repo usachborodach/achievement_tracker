@@ -9,6 +9,7 @@ load_dotenv()
 class Config:
     SECRET_KEY = os.getenv('SECRET_KEY', 'dev-key-change-in-production')
     MONGO_URI = os.getenv('MONGO_URI', 'mongodb://localhost:27017/achievements')
+    TIMETRACKER_DB = os.getenv('TIMETRACKER_DB', 'tracker')
 
     USERNAME = os.getenv('USERNAME')
     PASSWORD_HASH = os.getenv('PASSWORD_HASH')

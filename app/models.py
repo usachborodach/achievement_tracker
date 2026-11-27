@@ -2,6 +2,7 @@ import logging
 from datetime import datetime
 
 from flask_login import UserMixin
+from flask import current_app
 
 from .extensions import get_db
 
@@ -32,6 +33,13 @@ def get_or_create_day(date_obj):
         days_collection().insert_one(doc)
         logger.info("Created new day record for %s", date_obj)
     return doc
+
+
+def get_timetracker_day(date_obj):
+    """Возвращает документ дня из базы тайм-трекера (или None)."""
+    date_datetime = datetime(date_obj.year, date_obj.month, date_obj.day)
+    db = get_db(current_app.config['TIMETRACKER_DB'])
+    return db.days.find_one({'date': date_datetime})
 
 
 def update_day_category(date_obj, category: str, text: str) -> bool:
