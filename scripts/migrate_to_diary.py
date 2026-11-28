@@ -14,9 +14,10 @@
 Правила переноса:
   - активность попадает в час с категорией work, если она в WORK_ACTIVITIES,
     иначе — personal; текстом часа становится название активности;
-  - текстовый блок старого дня дописывается в подходящий час
-    (по названию активности, иначе в час по умолчанию, иначе в первый
-    свободный час той же категории);
+  - текстовый блок из days.json дописывается в первый "свежий" час нужной
+    категории: work — только в work-часы (если work-часов нет, создаётся
+    строка 10:00 work); personal_coding и home_tasks — в произвольные
+    personal-часы (при нехватке создаются строки 09:00 и 16:00);
   - old.diary переносится в новое поле diary без изменений;
   - пустые и personal-часы без заметок в документ не пишутся.
 
@@ -41,13 +42,13 @@ HOURS = [
 ]
 
 # Активности старого time_tracker, относящиеся к работе
-WORK_ACTIVITIES = {'Работал', 'Обзор задач'}
+WORK_ACTIVITIES = {'Работал'}
 
-# Блок старого дня: (поле, подходящие активности, час по умолчанию, категория)
+# Блок старого дня: (поле, час по умолчанию при нехватке, категория)
 TEXT_BLOCKS = [
-    ('work', ['Работал', 'Обзор задач'], '10:00', 'work'),
-    ('personal_coding', ['Кодил для себя', 'Учился'], '09:00', 'personal'),
-    ('home_tasks', ['Домашние задачи'], '16:00', 'personal'),
+    ('work', '10:00', 'work'),
+    ('personal_coding', '09:00', 'personal'),
+    ('home_tasks', '16:00', 'personal'),
 ]
 
 # Поля старого документа, которые больше не нужны
@@ -67,20 +68,27 @@ def load_dump(name):
     return result
 
 
-def _pick_target(hours, preferred_activities, default_hour, category):
-    """Час, в который дописываем текстовый блок (без ранее перенесённого текста)."""
-    def untouched(hour):
-        return '\n' not in hours[hour]['note']
+def _pick_target(hours, category):
+    """Час нужной категории: сначала без ранее перенесённого текста, затем любой."""
+    fallback = None
+    for hour in HOURS:
+        if hour in hours and hours[hour]['category'] == category:
+            if '\n' not in hours[hour]['note']:
+                return hour
+            fallback = fallback or hour
+    return fallback
 
-    for hour in HOURS:
-        if hour in hours and hours[hour]['note'] in preferred_activities and untouched(hour):
-            return hour
-    if default_hour in hours and untouched(default_hour):
-        return default_hour
-    for hour in HOURS:
-        if hour in hours and hours[hour]['category'] == category and untouched(hour):
-            return hour
-    return None
+
+def _place(hours, category, text, default_hour):
+    """Дописывает текстовый блок в час нужной категории, при нехватке создаёт новый."""
+    target = _pick_target(hours, category)
+    if target is None:
+        target = default_hour if default_hour not in hours else \
+            next((h for h in HOURS if h not in hours), default_hour)
+    if target in hours:
+        hours[target]['note'] += '\n' + text
+    else:
+        hours[target] = {'category': category, 'note': text}
 
 
 def build_day(date_obj, tt_doc, old_doc):
@@ -95,17 +103,11 @@ def build_day(date_obj, tt_doc, old_doc):
         hours[hour] = {'category': category, 'note': activity}
 
     old_doc = old_doc or {}
-    for field, preferred, default_hour, category in TEXT_BLOCKS:
+    for field, default_hour, category in TEXT_BLOCKS:
         text = (old_doc.get(field) or '').strip()
         if not text:
             continue
-        target = _pick_target(hours, preferred, default_hour, category)
-        if target is None:
-            hours[default_hour] = {'category': category, 'note': text}
-        else:
-            hours[target]['note'] += '\n' + text
-            if category == 'work':
-                hours[target]['category'] = 'work'
+        _place(hours, category, text, default_hour)
 
     return {
         'date': datetime(date_obj.year, date_obj.month, date_obj.day),

@@ -63,9 +63,10 @@ python scripts/migrate_to_diary.py           # предпросмотр -> scrip
 python scripts/migrate_to_diary.py --apply   # запись в MongoDB (upsert по date)
 ```
 
-Активности time_tracker получают категорию (work — «Работал», «Обзор задач»),
-дневные тексты (`work`, `personal_coding`, `home_tasks`) дописываются в
-подходящие часы, старый `diary` переносится как есть.
+Активности time_tracker получают категорию (work — только «Работал»),
+дневные тексты дописываются: `work` — только в work-часы, `personal_coding`
+и `home_tasks` — в произвольные personal-часы, старый `diary` переносится
+в поле «О дне» как есть.
 
 ## Запуск тестов
 
