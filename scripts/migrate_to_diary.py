@@ -14,14 +14,17 @@
 Правила переноса:
   - активность попадает в час с категорией work, если она в WORK_ACTIVITIES,
     иначе — personal; текстом часа становится название активности;
-  - текстовый блок из days.json дописывается в первый "свежий" час нужной
-    категории: work — только в work-часы; personal_coding и home_tasks —
-    в произвольные personal-часы; при нехватке свободных часов блоки одной
-    категории склеиваются в одну запись (в последнюю), а не создают новых
-    строк; если часов категории нет вовсе, создаётся строка 10:00 / 09:00 /
-    16:00;
+  - текстовые блоки из days.json в рамках своей категории перемешиваются
+    и случайно, но равномерно раскладываются по часам этой категории,
+    приклеиваясь к записям time_tracker; часы «Спал» не используются;
+  - если подходящих часов не хватает, блоки склеиваются по несколько
+    в один час; если часов категории нет вовсе, создаются строки
+    10:00 / 09:00 / 16:00;
   - old.diary переносится в новое поле diary без изменений;
   - пустые и personal-часы без заметок в документ не пишутся.
+
+Случайность детерминирована: зерно = дата, повторные запуски дают
+одинаковый результат.
 
 Запуск:
     python scripts/migrate_to_diary.py           # предпросмотр -> scripts/diary.json
@@ -29,6 +32,7 @@
 """
 import argparse
 import os
+import random
 from datetime import datetime, timezone
 
 from bson import json_util
@@ -46,12 +50,18 @@ HOURS = [
 # Активности старого time_tracker, относящиеся к работе
 WORK_ACTIVITIES = {'Работал'}
 
-# Блок старого дня: (поле, час по умолчанию при нехватке, категория)
+# Активность-заглушка, к которой тексты не приклеиваются
+SLEEP_ACTIVITY = 'Спал'
+
+# Блок старого дня: (поле, категория, час по умолчанию при нехватке)
 TEXT_BLOCKS = [
-    ('work', '10:00', 'work'),
-    ('personal_coding', '09:00', 'personal'),
-    ('home_tasks', '16:00', 'personal'),
+    ('work', 'work', '10:00'),
+    ('personal_coding', 'personal', '09:00'),
+    ('home_tasks', 'personal', '16:00'),
 ]
+
+# Час по умолчанию для каждой категории (при создании новых строк)
+TEXT_DEFAULTS = {'work': ['10:00'], 'personal': ['09:00', '16:00']}
 
 # Поля старого документа, которые больше не нужны
 LEGACY_FIELDS = ['personal_coding', 'work', 'home_tasks']
@@ -70,56 +80,69 @@ def load_dump(name):
     return result
 
 
-def _pick_target(hours, category, last_placed):
-    """Час для текстового блока нужной категории."""
-    # сначала — свободный (без ранее перенесённого текста) час категории
-    for hour in HOURS:
-        if (hour in hours and hours[hour]['category'] == category
-                and '\n' not in hours[hour]['note']):
-            return hour
-    # при нехватке — склеиваем с последней записью этой категории
-    if last_placed.get(category) in hours:
-        return last_placed[category]
-    # если записей категории ещё не было — любой её час
-    for hour in HOURS:
-        if hour in hours and hours[hour]['category'] == category:
-            return hour
-    return None
+def _spread(hours, activities, category, blocks, rng):
+    """Случайно и равномерно раскладывает текстовые блоки по часам категории.
 
+    blocks — список текстов; блоки приклеиваются к записям time_tracker,
+    часы «Спал» пропускаются; при нехватке часов блоки склеиваются по
+    несколько в один час, а если часов категории нет — создаются новые.
+    """
+    pool = [h for h in HOURS
+            if h in hours and hours[h]['category'] == category
+            and activities.get(h) != SLEEP_ACTIVITY]
+    rng.shuffle(pool)
 
-def _place(hours, category, text, default_hour, last_placed):
-    """Дописывает текстовый блок в час нужной категории, при нехватке создаёт новый."""
-    target = _pick_target(hours, category, last_placed)
-    if target is None:
-        target = default_hour if default_hour not in hours else \
-            next((h for h in HOURS if h not in hours), default_hour)
-    if target in hours:
-        hours[target]['note'] += '\n' + text
-        # категория строки определяется переносимым текстом
-        hours[target]['category'] = category
-    else:
-        hours[target] = {'category': category, 'note': text}
-    last_placed[category] = target
+    slots = pool
+    if len(blocks) > len(pool):
+        # не хватает — добавляем полностью пустые часы, дефолты блоков в приоритете
+        spare = [h for h in HOURS if h not in hours]
+        for dh in TEXT_DEFAULTS.get(category, []):
+            if dh in hours or dh in pool:
+                continue
+            if dh in spare:
+                spare.remove(dh)
+            spare.insert(0, dh)
+        slots = pool + spare[:len(blocks) - len(pool)]
+
+    if not slots:
+        # совсем край: все часы заняты — берём не-«Спал» любой категории,
+        # категория строки станет нужной (см. ниже)
+        slots = [h for h in HOURS if activities.get(h) != SLEEP_ACTIVITY] or [HOURS[0]]
+
+    for i, text in enumerate(blocks):
+        hour = slots[i % len(slots)]
+        if hour in hours:
+            hours[hour]['note'] += '\n' + text
+            # категория строки определяется переносимым текстом
+            hours[hour]['category'] = category
+        else:
+            hours[hour] = {'category': category, 'note': text}
 
 
 def build_day(date_obj, tt_doc, old_doc):
     """Собирает документ дня в новом формате из двух источников."""
     hours = {}
+    activities = {}
     for hour in HOURS:
         activity = ((tt_doc or {}).get('hours') or {}).get(hour)
         activity = (activity or '').strip()
         if not activity:
             continue
+        activities[hour] = activity
         category = 'work' if activity in WORK_ACTIVITIES else 'personal'
         hours[hour] = {'category': category, 'note': activity}
 
+    rng = random.Random(date_obj.isoformat())
     old_doc = old_doc or {}
-    last_placed = {}
-    for field, default_hour, category in TEXT_BLOCKS:
+    blocks_by_category = {}
+    for field, category, _default in TEXT_BLOCKS:
         text = (old_doc.get(field) or '').strip()
-        if not text:
-            continue
-        _place(hours, category, text, default_hour, last_placed)
+        if text:
+            blocks_by_category.setdefault(category, []).append(text)
+
+    for category, blocks in blocks_by_category.items():
+        rng.shuffle(blocks)
+        _spread(hours, activities, category, blocks, rng)
 
     return {
         'date': datetime(date_obj.year, date_obj.month, date_obj.day),
