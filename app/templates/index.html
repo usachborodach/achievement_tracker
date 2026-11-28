@@ -28,6 +28,8 @@
         background-color: #3a3a3a;
         border: 1px solid #4a4a4a;
         color: #e0e0e0;
+        resize: none;          /* высота растёт автоматически */
+        overflow: hidden;
     }
     .note-input:focus { background-color: #4a4a4a; border-color: #6c757d; color: #fff; }
 
@@ -109,9 +111,8 @@
                         </select>
                     </td>
                     <td>
-                        <input type="text" class="form-control form-control-sm note-input"
-                               data-hour="{{ hour }}" value="{{ entry.get('note', '') }}"
-                               placeholder="Чем занимался...">
+                        <textarea class="form-control form-control-sm note-input"
+                                  data-hour="{{ hour }}" rows="1">{{ entry.get('note', '') }}</textarea>
                     </td>
                 </tr>
                 {% endfor %}
@@ -203,11 +204,19 @@
             });
         });
 
+        // Автоувеличение высоты: строка растягивается на 2, 3 и т.д. ряда
+        function autosize(ta) {
+            ta.style.height = 'auto';
+            ta.style.height = ta.scrollHeight + 'px';
+        }
+        noteInputs.forEach(autosize);
+
         // Записи: дебаунс 1 сек
         let noteTimeout = null;
         noteInputs.forEach(input => {
             input.addEventListener('input', function() {
                 clearTimeout(noteTimeout);
+                autosize(this);
                 setIndicator('saving', '⏳ Сохранение...');
                 const el = this;
                 noteTimeout = setTimeout(() => saveRow(el), 1000);
