@@ -14,13 +14,16 @@
 Правила переноса:
   - активность попадает в час с категорией work, если она в WORK_ACTIVITIES,
     иначе — personal; текстом часа становится название активности;
-  - текстовые блоки из days.json в рамках своей категории перемешиваются
-    и случайно, но равномерно раскладываются по часам этой категории,
-    приклеиваясь к записям time_tracker; часы «Спал» не используются;
-  - если подходящих часов не хватает, блоки склеиваются по несколько
+  - записями считаются строки, начинающиеся с «-» (как в yaml-списке);
+    записи полей work / personal_coding / home_tasks в рамках своей категории
+    перемешиваются и случайно, но равномерно раскладываются по часам этой
+    категории, приклеиваясь к записям time_tracker; часы «Спал» не
+    используются;
+  - если подходящих часов не хватает, записи склеиваются по несколько
     в один час; если часов категории нет вовсе, создаются строки
     10:00 / 09:00 / 16:00;
-  - old.diary переносится в новое поле diary без изменений;
+  - old.diary целиком переносится в новое поле diary и нигде не
+    перемешивается;
   - пустые и personal-часы без заметок в документ не пишутся.
 
 Случайность детерминирована: зерно = дата, повторные запуски дают
@@ -80,12 +83,28 @@ def load_dump(name):
     return result
 
 
-def _spread(hours, activities, category, blocks, rng):
-    """Случайно и равномерно раскладывает текстовые блоки по часам категории.
+def _split_records(text):
+    """Разбивает текстовое поле дня на записи — строки, начинающиеся с '-'
+    (как элементы yaml-списка); строка без '-' продолжает предыдущую запись."""
+    records = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        if line.startswith('-') or not records:
+            records.append(line)
+        else:
+            records[-1] += '\n' + line
+    return records
 
-    blocks — список текстов; блоки приклеиваются к записям time_tracker,
-    часы «Спал» пропускаются; при нехватке часов блоки склеиваются по
-    несколько в один час, а если часов категории нет — создаются новые.
+
+def _spread(hours, activities, category, records, rng):
+    """Случайно и равномерно раскладывает записи по часам категории.
+
+    records — список отдельных записей («- …» строки); записи приклеиваются
+    к записям time_tracker, часы «Спал» пропускаются; при нехватке часов
+    записи склеиваются по несколько в один час, а если часов категории
+    нет — создаются новые.
     """
     pool = [h for h in HOURS
             if h in hours and hours[h]['category'] == category
@@ -93,7 +112,7 @@ def _spread(hours, activities, category, blocks, rng):
     rng.shuffle(pool)
 
     slots = pool
-    if len(blocks) > len(pool):
+    if len(records) > len(pool):
         # не хватает — добавляем полностью пустые часы, дефолты блоков в приоритете
         spare = [h for h in HOURS if h not in hours]
         for dh in TEXT_DEFAULTS.get(category, []):
@@ -102,14 +121,14 @@ def _spread(hours, activities, category, blocks, rng):
             if dh in spare:
                 spare.remove(dh)
             spare.insert(0, dh)
-        slots = pool + spare[:len(blocks) - len(pool)]
+        slots = pool + spare[:len(records) - len(pool)]
 
     if not slots:
         # совсем край: все часы заняты — берём не-«Спал» любой категории,
         # категория строки станет нужной (см. ниже)
         slots = [h for h in HOURS if activities.get(h) != SLEEP_ACTIVITY] or [HOURS[0]]
 
-    for i, text in enumerate(blocks):
+    for i, text in enumerate(records):
         hour = slots[i % len(slots)]
         if hour in hours:
             hours[hour]['note'] += '\n' + text
@@ -134,15 +153,15 @@ def build_day(date_obj, tt_doc, old_doc):
 
     rng = random.Random(date_obj.isoformat())
     old_doc = old_doc or {}
-    blocks_by_category = {}
+    records_by_category = {}
     for field, category, _default in TEXT_BLOCKS:
         text = (old_doc.get(field) or '').strip()
         if text:
-            blocks_by_category.setdefault(category, []).append(text)
+            records_by_category.setdefault(category, []).extend(_split_records(text))
 
-    for category, blocks in blocks_by_category.items():
-        rng.shuffle(blocks)
-        _spread(hours, activities, category, blocks, rng)
+    for category, records in records_by_category.items():
+        rng.shuffle(records)
+        _spread(hours, activities, category, records, rng)
 
     return {
         'date': datetime(date_obj.year, date_obj.month, date_obj.day),
