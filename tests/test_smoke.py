@@ -4,6 +4,7 @@ os.environ.setdefault('USERNAME', 'admin')
 os.environ.setdefault('PASSWORD_HASH', 'x')
 
 from app import create_app
+from app.models import HOURS
 
 
 def test_app_creates():
@@ -13,8 +14,12 @@ def test_app_creates():
     assert 'main.index' in app.view_functions
 
 
-def test_diary_category_registered():
+def test_categories_are_personal_and_work():
     app = create_app()
-    categories = app.config['CATEGORIES']
-    assert 'diary' in categories
-    assert categories['diary'] == 'Дневник'
+    assert set(app.config['CATEGORIES']) == {'personal', 'work'}
+
+
+def test_hours_cover_day():
+    assert HOURS[0] == '07:00'
+    assert HOURS[-1] == '23:00'
+    assert len(HOURS) == 17

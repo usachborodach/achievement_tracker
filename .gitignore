@@ -7,3 +7,4 @@ venv/
 .pytest_cache/
 scripts/days.json
 scripts/timetracker.json
+scripts/diary.json

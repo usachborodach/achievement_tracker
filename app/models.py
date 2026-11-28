@@ -2,11 +2,16 @@ import logging
 from datetime import datetime
 
 from flask_login import UserMixin
-from flask import current_app
 
 from .extensions import get_db
 
 logger = logging.getLogger(__name__)
+
+HOURS = [
+    '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
+    '13:00', '14:00', '15:00', '16:00', '17:00',
+    '18:00', '19:00', '20:00', '21:00', '22:00', '23:00',
+]
 
 
 class User(UserMixin):
@@ -25,9 +30,7 @@ def get_or_create_day(date_obj):
     if doc is None:
         doc = {
             'date': date_datetime,
-            'personal_coding': '',
-            'work': '',
-            'home_tasks': '',
+            'hours': {},
             'diary': '',
         }
         days_collection().insert_one(doc)
@@ -35,23 +38,35 @@ def get_or_create_day(date_obj):
     return doc
 
 
-def get_timetracker_day(date_obj):
-    """Возвращает документ дня из базы тайм-трекера (или None)."""
-    date_datetime = datetime(date_obj.year, date_obj.month, date_obj.day)
-    db = get_db(current_app.config['TIMETRACKER_DB'])
-    return db.days.find_one({'date': date_datetime})
+def update_day_hour(date_obj, hour: str, category: str, note: str) -> bool:
+    """Сохраняет запись за час. Пустую personal-запись удаляет из документа."""
+    if hour not in HOURS:
+        raise ValueError(f"Unknown hour: {hour}")
 
-
-def update_day_category(date_obj, category: str, text: str) -> bool:
     date_datetime = datetime(date_obj.year, date_obj.month, date_obj.day)
-    result = days_collection().update_one(
-        {'date': date_datetime},
-        {'$set': {category: text}},
-    )
-    if result.matched_count == 0:
-        get_or_create_day(date_obj)
+    key = f'hours.{hour}'
+
+    if not note and category == 'personal':
         days_collection().update_one(
             {'date': date_datetime},
-            {'$set': {category: text}},
+            {'$unset': {key: ''}},
+            upsert=True,
         )
+        return True
+
+    days_collection().update_one(
+        {'date': date_datetime},
+        {'$set': {key: {'category': category, 'note': note}}},
+        upsert=True,
+    )
+    return True
+
+
+def update_day_diary(date_obj, text: str) -> bool:
+    date_datetime = datetime(date_obj.year, date_obj.month, date_obj.day)
+    days_collection().update_one(
+        {'date': date_datetime},
+        {'$set': {'diary': text}},
+        upsert=True,
+    )
     return True

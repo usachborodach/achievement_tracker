@@ -1,21 +1,37 @@
 {% extends "base.html" %}
 
-{% block title %}achievement_tracker{% endblock %}
+{% block title %}diary{% endblock %}
 
 {% block extra_css %}
     .navbar { background-color: #2d2d2d !important; border-bottom: 1px solid #3a3a3a; }
     .navbar-brand, .navbar-text { color: #e0e0e0 !important; }
 
-    .card-header.text-center.fw-bold { font-weight: 600 !important; }
-    .achievement-text { resize: vertical; }
+    .table { background-color: #2d2d2d; border-color: #3a3a3a; color: #e0e0e0; }
+    .table th { background-color: #3a3a3a; border-color: #4a4a4a; color: #d0d0d0; }
+    .table td { border-color: #3a3a3a; vertical-align: middle; }
+    .table tbody tr:hover { background-color: #3d3d3d; }
+
+    tr[data-category="work"] td { background-color: #323a45; }
+
+    .category-select {
+        background-color: #3a3a3a;
+        color: #e0e0e0;
+        border: 1px solid #4a4a4a;
+        border-radius: 4px;
+        padding: 0.25rem 0.5rem;
+        width: 100%;
+    }
+    .category-select:focus { background-color: #4a4a4a; border-color: #6c757d; }
+    .category-select option { background-color: #2d2d2d; color: #e0e0e0; }
+
+    .note-input {
+        background-color: #3a3a3a;
+        border: 1px solid #4a4a4a;
+        color: #e0e0e0;
+    }
+    .note-input:focus { background-color: #4a4a4a; border-color: #6c757d; color: #fff; }
 
     .text-muted { color: #888888 !important; }
-    .categories-grid .col { margin-bottom: 1rem; }
-
-    @media (max-width: 576px) {
-        .form-control { font-size: 0.9rem; }
-        .btn { font-size: 0.8rem; }
-    }
 
     .save-indicator {
         font-size: 0.8rem;
@@ -24,12 +40,19 @@
     }
     .save-indicator.saved  { color: #28a745; }
     .save-indicator.saving { color: #ffc107; }
+
+    @media (max-width: 576px) {
+        .category-select { font-size: 0.8rem; padding: 0.15rem 0.3rem; }
+        .note-input { font-size: 0.9rem; }
+        .table th, .table td { padding: 0.3rem; }
+        .btn-group .btn { font-size: 0.8rem; padding: 0.25rem 0.5rem; }
+    }
 {% endblock %}
 
 {% block body %}
 <nav class="navbar navbar-expand-lg">
     <div class="container-fluid">
-        <span class="navbar-brand">achievement_tracker</span>
+        <span class="navbar-brand">diary</span>
         <div class="d-flex align-items-center">
             <span class="navbar-text me-3">{{ date.strftime('%d.%m.%Y') }}</span>
             <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-light btn-sm">Выйти</a>
@@ -37,8 +60,8 @@
     </div>
 </nav>
 
-<div class="container-fluid mt-3">
-    <!-- Навигация по дням -->
+<div class="container mt-3">
+    <!-- Навигация по датам -->
     <div class="row mb-3">
         <div class="col-12">
             <div class="btn-group w-100" role="group">
@@ -51,36 +74,73 @@
         </div>
     </div>
 
-    <!-- Колонки категорий -->
-    <div class="row categories-grid row-cols-1 row-cols-md-2 row-cols-xl-4 g-4">
-        {% for key, label in categories.items() %}
-        <div class="col">
-            <div class="card h-100">
-                <div class="card-header text-center fw-bold">{{ label }}</div>
-                <div class="card-body">
-                    <textarea class="form-control achievement-text"
-                              data-category="{{ key }}" rows="20"
-                              placeholder="Введите достижения за день...">{{ doc[key] or '' }}</textarea>
-                </div>
+    <!-- Фильтр по категориям -->
+    <div class="row mb-3">
+        <div class="col-12">
+            <div class="btn-group w-100" role="group" id="filterGroup">
+                <button class="btn btn-outline-secondary" data-filter="all">Все</button>
+                <button class="btn btn-outline-secondary" data-filter="work">Только work</button>
+                <button class="btn btn-outline-secondary" data-filter="personal">Только personal</button>
             </div>
         </div>
-        {% endfor %}
     </div>
 
-    <!-- Индикатор и кнопка -->
+    <!-- Таблица -->
+    <div class="table-responsive">
+        <table class="table table-bordered table-hover align-middle">
+            <thead>
+                <tr>
+                    <th style="width: 80px;">Время</th>
+                    <th style="width: 140px;">Категория</th>
+                    <th>Запись</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for hour in hours_list %}
+                {% set entry = hours.get(hour) or {} %}
+                {% set category = entry.get('category', 'personal') if entry.get('category') in categories else 'personal' %}
+                <tr data-category="{{ category }}">
+                    <td class="text-center fw-bold">{{ hour }}</td>
+                    <td>
+                        <select class="category-select form-select form-select-sm" data-hour="{{ hour }}">
+                            {% for key, label in categories.items() %}
+                                <option value="{{ key }}" {% if category == key %}selected{% endif %}>{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </td>
+                    <td>
+                        <input type="text" class="form-control form-control-sm note-input"
+                               data-hour="{{ hour }}" value="{{ entry.get('note', '') }}"
+                               placeholder="Чем занимался...">
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Поле о дне -->
     <div class="row mt-3">
+        <div class="col-12">
+            <label for="diaryField" class="form-label text-muted">О дне</label>
+            <textarea class="form-control" id="diaryField" rows="4"
+                      placeholder="Заметки о дне...">{{ diary or '' }}</textarea>
+        </div>
+    </div>
+
+    <!-- Индикатор и кнопки -->
+    <div class="row mt-3 mb-4">
         <div class="col-12 d-flex justify-content-between align-items-center">
-            <span id="saveIndicator" class="save-indicator">✔ Всё сохранено</span>
+            <span id="saveIndicator" class="save-indicator saved">✔ Всё сохранено</span>
             <div class="d-flex gap-2">
                 <a href="{{ url_for('main.prompt', date=date.strftime('%Y-%m-%d')) }}"
                    class="btn btn-info btn-sm">Скачать промпт</a>
                 <button id="saveAllBtn" class="btn btn-success btn-sm">Сохранить всё</button>
             </div>
         </div>
-    </div>
-
-    <div class="text-muted small mt-2">
-        <i>Изменения сохраняются автоматически через 1 секунду после окончания ввода.</i>
+        <div class="text-muted small mt-2">
+            <i>Изменения сохраняются автоматически через секунду после окончания ввода.</i>
+        </div>
     </div>
 </div>
 {% endblock %}
@@ -88,41 +148,93 @@
 {% block extra_js %}
 <script>
     document.addEventListener('DOMContentLoaded', function() {
-        const date = '{{ date.strftime("%Y-%m-%d") }}';
-        const textareas = document.querySelectorAll('.achievement-text');
+        const currentDate = '{{ date.strftime("%Y-%m-%d") }}';
+        const rows = document.querySelectorAll('tbody tr[data-category]');
+        const categorySelects = document.querySelectorAll('.category-select');
+        const noteInputs = document.querySelectorAll('.note-input');
+        const diaryField = document.getElementById('diaryField');
         const indicator = document.getElementById('saveIndicator');
-
-        function saveCategory(category, text) {
-            return fetch('/update', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ date: date, category: category, text: text })
-            })
-            .then(r => r.json())
-            .then(data => {
-                if (!data.success) {
-                    console.warn('Ошибка сохранения для', category, data.message);
-                    return false;
-                }
-                return true;
-            })
-            .catch(error => {
-                console.error('Ошибка сети:', error);
-                return false;
-            });
-        }
+        const filterButtons = document.querySelectorAll('#filterGroup button');
+        const filterKey = 'diary_filter';
 
         function setIndicator(state, message) {
             indicator.textContent = message;
             indicator.className = 'save-indicator ' + state;
         }
 
-        document.getElementById('saveAllBtn').addEventListener('click', function() {
+        function post(payload) {
             setIndicator('saving', '⏳ Сохранение...');
-            const promises = [];
-            textareas.forEach(ta => {
-                promises.push(saveCategory(ta.dataset.category, ta.value));
+            return fetch('/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            })
+            .then(r => r.json())
+            .then(data => {
+                if (!data.success) {
+                    setIndicator('', '⚠ Ошибка сохранения');
+                    console.warn('Ошибка сохранения:', payload, data.message);
+                    return false;
+                }
+                setIndicator('saved', '✔ Всё сохранено');
+                return true;
+            })
+            .catch(error => {
+                setIndicator('', '⚠ Ошибка сети при сохранении');
+                console.error('Error:', error);
+                return false;
             });
+        }
+
+        function saveRow(inputOrSelect) {
+            const hour = inputOrSelect.dataset.hour;
+            const row = inputOrSelect.closest('tr');
+            const category = row.querySelector('.category-select').value;
+            const note = row.querySelector('.note-input').value;
+            return post({ date: currentDate, hour: hour, category: category, note: note });
+        }
+
+        // Категория: сохраняем сразу и перекрашиваем/перифльтровываем строку
+        categorySelects.forEach(select => {
+            select.addEventListener('change', function() {
+                this.closest('tr').dataset.category = this.value;
+                applyFilter();
+                saveRow(this);
+            });
+        });
+
+        // Записи: дебаунс 1 сек
+        let noteTimeout = null;
+        noteInputs.forEach(input => {
+            input.addEventListener('input', function() {
+                clearTimeout(noteTimeout);
+                setIndicator('saving', '⏳ Сохранение...');
+                const el = this;
+                noteTimeout = setTimeout(() => saveRow(el), 1000);
+            });
+        });
+
+        // Поле о дне: дебаунс 1 сек
+        let diaryTimeout = null;
+        diaryField.addEventListener('input', function() {
+            clearTimeout(diaryTimeout);
+            setIndicator('saving', '⏳ Сохранение...');
+            const text = this.value;
+            diaryTimeout = setTimeout(
+                () => post({ date: currentDate, diary: text }), 1000);
+        });
+
+        document.getElementById('saveAllBtn').addEventListener('click', function() {
+            const promises = [];
+            rows.forEach(row => {
+                promises.push(post({
+                    date: currentDate,
+                    hour: row.querySelector('.category-select').dataset.hour,
+                    category: row.querySelector('.category-select').value,
+                    note: row.querySelector('.note-input').value,
+                }));
+            });
+            promises.push(post({ date: currentDate, diary: diaryField.value }));
             Promise.all(promises).then(results => {
                 if (results.every(r => r === true)) {
                     setIndicator('saved', '✔ Всё сохранено');
@@ -132,25 +244,26 @@
             });
         });
 
-        let timeout = null;
-        textareas.forEach(ta => {
-            ta.addEventListener('input', function() {
-                clearTimeout(timeout);
-                setIndicator('saving', '⏳ Сохранение...');
-                const category = this.dataset.category;
-                const text = this.value;
-                timeout = setTimeout(() => {
-                    saveCategory(category, text).then(success => {
-                        setIndicator(
-                            success ? 'saved' : '',
-                            success ? '✔ Всё сохранено' : '⚠ Ошибка сохранения'
-                        );
-                    });
-                }, 1000);
+        // Фильтр work/personal
+        function applyFilter() {
+            const filter = localStorage.getItem(filterKey) || 'all';
+            rows.forEach(row => {
+                row.style.display =
+                    (filter === 'all' || row.dataset.category === filter) ? '' : 'none';
+            });
+            filterButtons.forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.filter === filter);
+            });
+        }
+
+        filterButtons.forEach(btn => {
+            btn.addEventListener('click', function() {
+                localStorage.setItem(filterKey, this.dataset.filter);
+                applyFilter();
             });
         });
 
-        setIndicator('saved', '✔ Всё сохранено');
+        applyFilter();
     });
 </script>
 {% endblock %}

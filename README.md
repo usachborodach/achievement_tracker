@@ -52,6 +52,21 @@ ln -sf /root/achievement_tracker/deploy/achievement_tracker.logrotate \
        /etc/logrotate.d/achievement_tracker
 ```
 
+## Миграция старых данных
+
+Новый формат дня: `hours: {"10:00": {category: personal|work, note}}` + `diary`.
+Перенос из выгрузок старого time_tracker (`scripts/timetracker.json`)
+и старых дней (`scripts/days.json`):
+
+```bash
+python scripts/migrate_to_diary.py           # предпросмотр -> scripts/diary.json
+python scripts/migrate_to_diary.py --apply   # запись в MongoDB (upsert по date)
+```
+
+Активности time_tracker получают категорию (work — «Работал», «Обзор задач»),
+дневные тексты (`work`, `personal_coding`, `home_tasks`) дописываются в
+подходящие часы, старый `diary` переносится как есть.
+
 ## Запуск тестов
 
 ```bash
