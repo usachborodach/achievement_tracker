@@ -80,9 +80,8 @@
     <div class="row mb-3">
         <div class="col-12">
             <div class="btn-group w-100" role="group" id="filterGroup">
-                <button class="btn btn-outline-secondary" data-filter="all">Все</button>
-                <button class="btn btn-outline-secondary" data-filter="work">Только work</button>
-                <button class="btn btn-outline-secondary" data-filter="personal">Только personal</button>
+                <button class="btn btn-outline-secondary" data-filter="all">all</button>
+                <button class="btn btn-outline-secondary" data-filter="work">work</button>
             </div>
         </div>
     </div>
@@ -92,8 +91,8 @@
         <table class="table table-bordered table-hover align-middle">
             <thead>
                 <tr>
-                    <th style="width: 80px;">Время</th>
-                    <th style="width: 140px;">Категория</th>
+                    <th class="col-time" style="width: 80px;">Время</th>
+                    <th class="col-category" style="width: 140px;">Категория</th>
                     <th>Запись</th>
                 </tr>
             </thead>
@@ -102,8 +101,8 @@
                 {% set entry = hours.get(hour) or {} %}
                 {% set category = entry.get('category', 'personal') if entry.get('category') in categories else 'personal' %}
                 <tr data-category="{{ category }}">
-                    <td class="text-center fw-bold">{{ hour }}</td>
-                    <td>
+                    <td class="col-time text-center fw-bold">{{ hour }}</td>
+                    <td class="col-category">
                         <select class="category-select form-select form-select-sm" data-hour="{{ hour }}">
                             {% for key, label in categories.items() %}
                                 <option value="{{ key }}" {% if category == key %}selected{% endif %}>{{ label }}</option>
@@ -232,12 +231,19 @@
             });
         });
 
-        // Фильтр work/personal
+        // Фильтр all/work
         function applyFilter() {
-            const filter = localStorage.getItem(filterKey) || 'all';
+            let filter = localStorage.getItem(filterKey) || 'all';
+            // устаревшее значение фильтра (кнопки "Только personal" больше нет)
+            if (filter !== 'work') filter = 'all';
             rows.forEach(row => {
                 row.style.display =
                     (filter === 'all' || row.dataset.category === filter) ? '' : 'none';
+            });
+            // в режиме work скрываем столбцы "Время" и "Категория"
+            const colDisplay = filter === 'work' ? 'none' : '';
+            document.querySelectorAll('.col-time, .col-category').forEach(cell => {
+                cell.style.display = colDisplay;
             });
             filterButtons.forEach(btn => {
                 btn.classList.toggle('active', btn.dataset.filter === filter);
