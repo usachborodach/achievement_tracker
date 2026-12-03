@@ -120,15 +120,6 @@
         </table>
     </div>
 
-    <!-- Поле о дне -->
-    <div class="row mt-3">
-        <div class="col-12">
-            <label for="diaryField" class="form-label text-muted">О дне</label>
-            <textarea class="form-control" id="diaryField" rows="12"
-                      placeholder="Заметки о дне...">{{ diary or '' }}</textarea>
-        </div>
-    </div>
-
     <!-- Индикатор и кнопки -->
     <div class="row mt-3 mb-4">
         <div class="col-12 d-flex justify-content-between align-items-center">
@@ -153,7 +144,6 @@
         const rows = document.querySelectorAll('tbody tr[data-category]');
         const categorySelects = document.querySelectorAll('.category-select');
         const noteInputs = document.querySelectorAll('.note-input');
-        const diaryField = document.getElementById('diaryField');
         const indicator = document.getElementById('saveIndicator');
         const filterButtons = document.querySelectorAll('#filterGroup button');
         const filterKey = 'diary_filter';
@@ -223,16 +213,6 @@
             });
         });
 
-        // Поле о дне: дебаунс 1 сек
-        let diaryTimeout = null;
-        diaryField.addEventListener('input', function() {
-            clearTimeout(diaryTimeout);
-            setIndicator('saving', '⏳ Сохранение...');
-            const text = this.value;
-            diaryTimeout = setTimeout(
-                () => post({ date: currentDate, diary: text }), 1000);
-        });
-
         document.getElementById('saveAllBtn').addEventListener('click', function() {
             const promises = [];
             rows.forEach(row => {
@@ -243,7 +223,6 @@
                     note: row.querySelector('.note-input').value,
                 }));
             });
-            promises.push(post({ date: currentDate, diary: diaryField.value }));
             Promise.all(promises).then(results => {
                 if (results.every(r => r === true)) {
                     setIndicator('saved', '✔ Всё сохранено');

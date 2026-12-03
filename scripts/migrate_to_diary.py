@@ -3,8 +3,7 @@
 Новый формат документа дня (коллекция days в MONGO_URI):
     {
         "date": datetime,
-        "hours": {"10:00": {"category": "personal" | "work", "note": str}},
-        "diary": str
+        "hours": {"10:00": {"category": "personal" | "work", "note": str}}
     }
 
 Источники (выгрузки рядом со скриптом):
@@ -22,8 +21,6 @@
   - если подходящих часов не хватает, записи склеиваются по несколько
     в один час; если часов категории нет вовсе, создаются строки
     10:00 / 09:00 / 16:00;
-  - old.diary целиком переносится в новое поле diary и нигде не
-    перемешивается;
   - пустые и personal-часы без заметок в документ не пишутся.
 
 Случайность детерминирована: зерно = дата, повторные запуски дают
@@ -67,7 +64,7 @@ TEXT_BLOCKS = [
 TEXT_DEFAULTS = {'work': ['10:00'], 'personal': ['09:00', '16:00']}
 
 # Поля старого документа, которые больше не нужны
-LEGACY_FIELDS = ['personal_coding', 'work', 'home_tasks']
+LEGACY_FIELDS = ['personal_coding', 'work', 'home_tasks', 'diary']
 
 
 def load_dump(name):
@@ -166,7 +163,6 @@ def build_day(date_obj, tt_doc, old_doc):
     return {
         'date': datetime(date_obj.year, date_obj.month, date_obj.day),
         'hours': {h: hours[h] for h in HOURS if h in hours},
-        'diary': (old_doc.get('diary') or '').strip(),
     }
 
 
@@ -187,7 +183,7 @@ def main():
     print(f"Дней всего: {len(new_days)} "
           f"(из time_tracker: {len(tt_days)}, из старых дней: {len(old_days)}, "
           f"только старые: {len(set(old_days) - set(tt_days))})")
-    filled = sum(1 for day in new_days if day['hours'] or day['diary'])
+    filled = sum(1 for day in new_days if day['hours'])
     print(f"Непустых дней: {filled}")
 
     if not args.apply:
@@ -204,7 +200,7 @@ def main():
         db.days.update_one(
             {'date': day['date']},
             {
-                '$set': {'hours': day['hours'], 'diary': day['diary']},
+                '$set': {'hours': day['hours']},
                 '$unset': {field: '' for field in LEGACY_FIELDS},
             },
             upsert=True,

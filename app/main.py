@@ -5,9 +5,7 @@ from datetime import datetime, timedelta
 from flask import Blueprint, render_template, request, jsonify, current_app, Response
 from flask_login import login_required, current_user
 
-from .models import (
-    get_or_create_day, update_day_hour, update_day_diary, HOURS,
-)
+from .models import get_or_create_day, update_day_hour, HOURS
 
 logger = logging.getLogger(__name__)
 main_bp = Blueprint('main', __name__)
@@ -31,7 +29,6 @@ def index():
         'index.html',
         date=date_obj,
         hours=doc.get('hours', {}),
-        diary=doc.get('diary', ''),
         hours_list=HOURS,
         categories=current_app.config['CATEGORIES'],
         timedelta=timedelta,
@@ -55,7 +52,6 @@ def prompt():
     prompt_data = {
         'date': date_obj.strftime('%Y-%m-%d'),
         'hours': hours,
-        'diary': (doc.get('diary') or '').strip(),
     }
 
     response = Response(
@@ -97,9 +93,6 @@ def update():
             update_day_hour(date_obj, hour, category, note)
             logger.info("Updated hour %s (%s) for %s by %s: %.50s",
                         hour, category, date_str, current_user.id, note)
-        elif 'diary' in data:
-            update_day_diary(date_obj, (data.get('diary') or '').strip())
-            logger.info("Updated diary for %s by %s", date_str, current_user.id)
         else:
             return jsonify({'success': False, 'message': 'Недостаточно данных'}), 400
 

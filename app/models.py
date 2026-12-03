@@ -31,7 +31,6 @@ def get_or_create_day(date_obj):
         doc = {
             'date': date_datetime,
             'hours': {},
-            'diary': '',
         }
         days_collection().insert_one(doc)
         logger.info("Created new day record for %s", date_obj)
@@ -57,16 +56,6 @@ def update_day_hour(date_obj, hour: str, category: str, note: str) -> bool:
     days_collection().update_one(
         {'date': date_datetime},
         {'$set': {key: {'category': category, 'note': note}}},
-        upsert=True,
-    )
-    return True
-
-
-def update_day_diary(date_obj, text: str) -> bool:
-    date_datetime = datetime(date_obj.year, date_obj.month, date_obj.day)
-    days_collection().update_one(
-        {'date': date_datetime},
-        {'$set': {'diary': text}},
         upsert=True,
     )
     return True
