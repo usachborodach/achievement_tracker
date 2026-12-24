@@ -2,7 +2,7 @@ import json
 import logging
 from datetime import datetime, timedelta
 
-from flask import Blueprint, render_template, request, jsonify, current_app, Response
+from flask import Blueprint, render_template, request, jsonify, current_app, Response, redirect, url_for
 from flask_login import login_required, current_user
 
 from .models import get_or_create_day, update_day_hour, HOURS
@@ -33,6 +33,13 @@ def index():
         categories=current_app.config['CATEGORIES'],
         timedelta=timedelta,
     )
+
+
+@main_bp.route('/yesterday')
+@login_required
+def yesterday():
+    date_obj = datetime.now().date() - timedelta(days=1)
+    return redirect(url_for('main.index', date=date_obj.strftime('%Y-%m-%d')))
 
 
 @main_bp.route('/prompt')
